@@ -1,0 +1,10 @@
+{
+  "name": "agent-xray",
+  "version": "0.1.0",
+  "description": "Local diagnostics for coding-agent environments",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "agent-xray": "./bin/agent-xray.mjs" },
+  "engines": { "node": ">=20.0.0" },
+  "scripts": { "test": "node --test" }
+}

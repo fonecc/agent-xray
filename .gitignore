@@ -1,4 +1,4 @@
-# 操作系统与编辑器
+# OS and editor files
 .DS_Store
 Thumbs.db
 Desktop.ini
@@ -6,22 +6,28 @@ Desktop.ini
 *.swp
 *.swo
 
-# 本地配置与凭据
+# Local configuration and credentials
 .env
 .env.*
 !.env.example
 !.env.sample
 !.env.template
 .claude/settings.local.json
+.claude/worktrees/
 credentials.json
 
-# 依赖、构建产物与测试报告
+# Node.js dependencies, caches, and generated output
 node_modules/
+.npm/
+/.cache/
 /dist/
 /build/
 coverage/
+.nyc_output/
+*.lcov
+/*.tgz
 
-# Python 缓存与虚拟环境
+# Python caches and virtual environments
 __pycache__/
 *.py[cod]
 .venv/
@@ -29,6 +35,6 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 
-# 日志与临时文件
+# Logs and temporary files
 *.log
 *.tmp
