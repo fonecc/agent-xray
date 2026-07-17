@@ -24,8 +24,8 @@ export function projectDiet(context, collisions, processes) {
     note: '跨工具合计的候选情景，需人工确认；进程快照不能确定 MCP 闲置情况，静态基线不含工具 schema。' };
 }
 
-export async function scan(workspace) {
-  const [context, processes, disk] = await Promise.all([scanContext({ workspace }), scanProcesses(), scanDisk({ workspace })]);
+export async function scan(workspace, { home } = {}) {
+  const [context, processes, disk] = await Promise.all([scanContext({ workspace, home }), scanProcesses(), scanDisk({ workspace, home })]);
   const collisions = scanCollisions(context.skills);
   return { version: '0.1.0', workspace, context, collisions, processes, disk, diet: projectDiet(context, collisions, processes) };
 }
