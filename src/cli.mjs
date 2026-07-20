@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import { stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -50,15 +51,31 @@ export function formatSummary({ context, collisions, processes, disk, diet }, co
   ...(processes.notice ? [processes.notice] : [])].join('\n');
 }
 
-const usage = '用法：agent-xray [workspaceDir] [--summary | --json]';
+const usage = '用法：agent-xray [workspaceDir] [--summary | --json | [--no-open] [--port PORT]]';
 export async function main(args = process.argv.slice(2), stdout = process.stdout, stderr = process.stderr) {
   try {
     const { values, positionals } = parseArgs({ args, allowPositionals: true,
-      options: { summary: { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
+      options: { summary: { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, 'no-open': { type: 'boolean' }, port: { type: 'string' } } });
     if (values.help) { stdout.write(`${usage}\n`); return 0; }
     if (positionals.length > 1 || values.summary && values.json) throw new Error(usage);
     const workspace = resolve(positionals[0] ?? '.');
     if (!(await stat(workspace)).isDirectory()) throw new Error('workspaceDir 必须为目录');
+    if (!values.summary && !values.json) {
+      if (values.port !== undefined && !/^\d+$/.test(values.port)) throw new Error('无效端口');
+      const { startServer } = await import('./server.mjs');
+      const { origin, sessionToken } = await startServer({ workspace, port: values.port === undefined ? undefined : Number(values.port) });
+      const url = `${origin}/#token=${sessionToken}`;
+      stdout.write(`agent-xray Dashboard: ${url}\n`);
+      if (!values['no-open']) {
+        const command = { darwin: '/usr/bin/open', linux: 'xdg-open', win32: 'explorer.exe' }[process.platform];
+        if (command) execFile(command, [url], { timeout: 5000, windowsHide: true }, error => {
+          if (error && !(process.platform === 'win32' && error.code === 1)) stderr.write('无法自动打开浏览器，请手动打开上方地址。\n');
+        });
+        else stderr.write('请手动打开上方地址。\n');
+      }
+      return 0;
+    }
+    if (values.port !== undefined || values['no-open']) throw new Error(usage);
     const report = await scan(workspace);
     stdout.write(`${values.json ? JSON.stringify(report, null, 2) : formatSummary(report, stdout.isTTY && !Object.hasOwn(process.env, 'NO_COLOR'))}\n`);
     return 0;

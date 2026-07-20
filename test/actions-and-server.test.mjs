@@ -160,3 +160,37 @@ test('回环 API 拒绝缺失/错误 Token、跨源和异常 Host，允许有效
   assert.equal(scan.backup.available, false);
   assert.ok(!JSON.stringify(scan).includes(sessionToken));
 });
+
+
+test('Dashboard serves complete HTML and scans real files and local system state', async t => {
+  const opts = await fixture(t);
+  await writeFile(join(opts.workspace, 'CLAUDE.md'), 'Integration fixture rule');
+  const path = join(opts.workspace, '.mcp.json');
+  await writeFile(path, before);
+  const { server, origin, sessionToken } = await startServer({ ...opts, port: 0 });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const page = await fetch(origin);
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('content-type'), /^text\/html/);
+  assert.match(page.headers.get('content-security-policy'), /connect-src 'self'/);
+  const html = await page.text();
+  assert.match(html, /<!doctype html>[\s\S]+Turn-0 Context Spectrum[\s\S]+<\/html>/);
+  assert.ok(!html.includes(sessionToken));
+  for (const asset of ['/dashboard.css', '/dashboard.mjs']) assert.equal((await fetch(origin + asset)).status, 200);
+  const response = await fetch(`${origin}/api/scan`);
+  assert.equal(response.status, 200);
+  const report = await response.json();
+  assert.equal(report.workspace, opts.workspace);
+  assert.ok(report.context.files.some(file => file.path.endsWith('CLAUDE.md') && file.turn0Tokens > 0));
+  assert.ok(report.context.mcpServers.some(server => server.path === path && server.name === 'demo'));
+  assert.ok(report.toggles.some(entry => entry.path === path && entry.enabled));
+  assert.ok(Array.isArray(report.processes.orphans));
+  assert.equal(typeof report.disk.totalBytes, 'number');
+  const result = await fetch(`${origin}/api/mute`, { method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Agent-Xray-Token': sessionToken, Origin: origin },
+    body: JSON.stringify({ kind: 'mcp', path, name: 'demo', enabled: false }) });
+  assert.equal(result.status, 200);
+  const updated = await result.json();
+  assert.ok(updated.context.turn0Tokens < report.context.turn0Tokens);
+  assert.ok(updated.toggles.some(entry => entry.path === path && !entry.enabled));
+});

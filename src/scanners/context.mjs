@@ -69,17 +69,17 @@ const paragraphs = text => new Set(text.split(/\n\s*\n/).map(p => p.trim().repla
 const ownEntries = value => value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : [];
 
 export async function scanContext({ home = homedir(), workspace = process.cwd() } = {}) {
-  const result = { precision: 'estimated', files: [], skills: [], mcpServers: [], ruleDuplicates: [], warnings: [] };
+  const result = { precision: 'estimated', files: [], skills: [], mcpServers: [], mutedEntries: [], ruleDuplicates: [], warnings: [] };
   const rules = [];
   const seen = new Set();
   for (const [scope, root] of [['global', home], ['workspace', workspace]]) {
     const global = scope === 'global';
     const specs = [
       ['claude', global ? ['.claude.json', '.claude/settings.json', '.claude/CLAUDE.md', 'CLAUDE.md'] : ['CLAUDE.md', '.mcp.json'],
-        global ? [['.claude/commands', p => p.endsWith('.md')], ['.claude/skills', p => basename(p) === 'SKILL.md']] : [['.claude', () => true]]],
+        global ? [['.claude/commands', p => p.endsWith('.md')], ['.claude/skills', p => ['SKILL.md', 'SKILL.md.disabled'].includes(basename(p))]] : [['.claude', () => true]]],
       ['cursor', global ? ['.cursor/mcp.json', '.cursorrules'] : ['.cursor/mcp.json', '.cursorrules'], [['.cursor/rules', p => p.endsWith('.mdc')]]],
-      ['codex', global ? ['.codex/config.toml', 'AGENTS.md'] : ['AGENTS.md'], global ? [['.codex/skills', p => basename(p) === 'SKILL.md']] : []],
-      ['agents', [], [...(global ? [['.gemini/config', () => true]] : []), ['.agents/skills', p => basename(p) === 'SKILL.md']]],
+      ['codex', global ? ['.codex/config.toml', 'AGENTS.md'] : ['AGENTS.md'], global ? [['.codex/skills', p => ['SKILL.md', 'SKILL.md.disabled'].includes(basename(p))]] : []],
+      ['agents', [], [...(global ? [['.gemini/config', () => true]] : []), ['.agents/skills', p => ['SKILL.md', 'SKILL.md.disabled'].includes(basename(p))]]],
     ];
     for (const [tool, explicit, trees] of specs) {
       async function scan(path) {
@@ -91,7 +91,10 @@ export async function scanContext({ home = homedir(), workspace = process.cwd() 
           const file = { path, scope, tool, tokens: estimateTokens(text), turn0Tokens: 0 };
           result.files.push(file);
           const base = basename(path);
-          if (base === 'SKILL.md') {
+          if (base === 'SKILL.md.disabled') {
+            const { name } = parseSkill(text);
+            result.mutedEntries.push({ kind: 'skill', path: path.slice(0, -9), name, tool });
+          } else if (base === 'SKILL.md') {
             const { name, description, body, reason } = parseSkill(text);
             result.skills.push({ path, scope, tool, name, description, reason,
               ineligible: Boolean(reason), hash: createHash('sha256').update(text).digest('hex'),
@@ -108,16 +111,17 @@ export async function scanContext({ home = homedir(), workspace = process.cwd() 
             else {
               const json = JSON.parse(text);
               const disabled = Array.isArray(json?.disabledMcpServers) ? json.disabledMcpServers : [];
-              groups.push([ownEntries(json?.mcpServers), disabled]);
+              groups.push([ownEntries(json?.mcpServers), disabled, true]);
+              for (const [name] of ownEntries(json?._agentXrayMutedMcpServers)) result.mutedEntries.push({ kind: 'mcp', name, path, tool });
               if (base === '.claude.json') {
                 const project = Object.hasOwn(json?.projects ?? {}, workspace) ? json.projects[workspace] : null;
                 groups.push([ownEntries(project?.mcpServers), Array.isArray(project?.disabledMcpServers) ? project.disabledMcpServers : []]);
               }
             }
-            for (const [entries, disabled] of groups) for (const [name, config] of entries) {
+            for (const [entries, disabled, rootEntry] of groups) for (const [name, config] of entries) {
               if (!config || typeof config !== 'object' || config.enabled === false || config.disabled === true || disabled.includes(name)) continue;
               if (!config.command && !config.url) continue;
-              result.mcpServers.push({ name, path, scope, tool, transport: config.url ? 'remote' : 'stdio',
+              result.mcpServers.push({ name, path, scope, tool, rootEntry: Boolean(rootEntry), transport: config.url ? 'remote' : 'stdio',
                 baselineTokens: 64 + estimateTokens(name) + (Array.isArray(config.enabledTools)
                   ? config.enabledTools.filter(tool => typeof tool === 'string').reduce((n, tool) => n + 8 + estimateTokens(tool), 0) : 0), precision: 'estimated' });
             }

@@ -11,11 +11,13 @@ Requires **Node.js 20 or later**. No third-party runtime dependencies. Licensed 
 From the repository root, run:
 
 ```sh
+node bin/agent-xray.mjs                       # launch the Dashboard
+node bin/agent-xray.mjs --no-open --port 4747   # print the session URL without opening it
 node bin/agent-xray.mjs --summary
 node bin/agent-xray.mjs /path/to/workspace --json
 ```
 
-Omit the workspace path to scan the current directory. Both modes also inspect supported user-level configuration. Summary mode is the default and uses color on interactive terminals; set `NO_COLOR=1` to disable it. JSON mode produces a structured report for scripts and tooling. No dependency installation is needed to run from source.
+Omit the workspace path to scan the current directory. Both modes also inspect supported user-level configuration. Without an output flag, the CLI starts the local Dashboard and opens it in your browser. Summary mode uses color on interactive terminals; set `NO_COLOR=1` to disable it. JSON mode produces a structured report for scripts and tooling. No dependency installation is needed to run from source.
 
 ## What the report tells you
 
@@ -39,7 +41,7 @@ Start the server from the repository root:
 node src/server.mjs
 ```
 
-Pass a workspace path as the first argument to scan a different directory. The server binds only to `127.0.0.1`, starting at port `4747` and trying higher ports if needed. Use the address printed on startup. There is no web UI in this version.
+Pass a workspace path as the first argument to scan a different directory. The server binds only to `127.0.0.1`, starting at port `4747` and trying higher ports if needed. Use the address printed on startup. The Dashboard is served at `/`. Use the CLI session URL to enable actions; the token is read from the URL fragment and then removed from the address bar. Reloading the cleaned URL opens the read-only view. Fonts use local JetBrains Mono and DM Sans when installed, with offline fallbacks.
 
 ```sh
 curl http://127.0.0.1:4747/api/scan

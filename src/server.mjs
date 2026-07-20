@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
-import { realpath, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -33,13 +33,31 @@ export async function startServer({ workspace = process.cwd(), home = homedir(),
   workspace = await realpath(workspace);
   if (!(await stat(workspace)).isDirectory()) throw new Error('workspace 必须为目录');
   home = await realpath(home);
+  const assets = new Map(await Promise.all([
+    ['/', 'index.html', 'text/html'], ['/dashboard.css', 'dashboard.css', 'text/css'],
+    ['/dashboard.mjs', 'dashboard.mjs', 'text/javascript'],
+  ].map(async ([route, file, type]) => [route, { type, bytes: await readFile(new URL(`./ui/${file}`, import.meta.url)) }])));
   const actions = createActions({ home, workspace });
   const sessionToken = randomBytes(24).toString('hex');
   let origin;
   async function report() {
     const [latest, backups] = await Promise.all([scanWorkspace(workspace, { home }), actions.listBackups()]);
     const last = backups.find(backup => backup.applied && !backup.restored);
-    return { ...latest, backup: { available: Boolean(last), latest: last ? { id: last.id, timestamp: last.timestamp, operation: last.operation } : null } };
+    const affected = new Set([
+      ...(latest.collisions?.duplicates ?? []).flatMap(pair => pair.paths),
+      ...(latest.collisions?.overlaps ?? []).flatMap(pair => pair.paths),
+    ]);
+    const toggles = [];
+    for (const [kind, items] of [
+      ['mcp', (latest.context?.mcpServers ?? []).filter(entry => entry.rootEntry)],
+      ['skill', (latest.context?.skills ?? []).filter(entry => affected.has(entry.path) || entry.reason === 'duplicate-name')],
+    ]) for (const { path, name, tool } of items) {
+      if (await actions.canToggle(kind, path)) toggles.push({ kind, path, name, tool, enabled: true });
+    }
+    for (const entry of latest.context?.mutedEntries ?? []) {
+      if (await actions.canToggle(entry.kind, entry.path)) toggles.push({ ...entry, enabled: false });
+    }
+    return { ...latest, toggles, backup: { available: Boolean(last), latest: last ? { id: last.id, timestamp: last.timestamp, operation: last.operation } : null } };
   }
   let queue = Promise.resolve();
   function mutate(task) {
@@ -62,6 +80,14 @@ export async function startServer({ workspace = process.cwd(), home = homedir(),
       return;
     }
     try {
+      if (req.method === 'GET' && assets.has(req.url)) {
+        const { type, bytes } = assets.get(req.url);
+        res.writeHead(200, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
+          'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
+        res.end(bytes);
+        return;
+      }
       if (req.method === 'GET' && req.url === '/api/scan') { send(200, await report()); return; }
       if (req.method === 'GET' && req.url === '/api/disk-preview') { send(200, await previewDiskClean({ home, workspace })); return; }
       if (req.method !== 'POST' || !routes.has(req.url)) { send(404, { error: 'Not Found' }); return; }

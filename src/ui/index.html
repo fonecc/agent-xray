@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>agent-xray — Local telemetry</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script type="module" src="/dashboard.mjs"></script>
+</head>
+<body><main class="shell">
+  <header class="topbar">
+    <div class="brand"><div class="brand-icon">&gt;_</div><span class="brand-title">agent-xray</span><span class="cmd-pill">LOCAL TELEMETRY</span></div>
+    <nav class="harnesses" id="filters" aria-label="Filter by tool"></nav>
+    <div class="topbar-right"><span class="offline-badge" id="offline"></span><button class="btn-action" id="restore" hidden>↩ Restore Backup</button></div>
+  </header>
+  <p id="status" role="status">Reading local telemetry…</p>
+  <section class="kpi-grid" aria-label="Telemetry overview">
+    <article class="kpi-card alert"><div class="kpi-label">TURN-0 CONTEXT TAX <span class="pill-warn">EST.</span></div><div class="kpi-value" id="tax">—</div><div class="kpi-sub">Estimated initial context for the selected tools</div></article>
+    <article class="kpi-card"><div class="kpi-label">ORPHANED MCP PROCESSES <span id="orphan-badge"></span></div><div class="kpi-value" id="ram">—</div><div class="kpi-sub">Matching processes with PPID = 1 · system-wide</div></article>
+    <article class="kpi-card"><div class="kpi-label">STALE WORKTREES &amp; CACHES</div><div class="kpi-value" id="disk">—</div><div class="kpi-sub" id="disk-sub">Directories older than 14 days · system-wide</div></article>
+    <article class="kpi-card savings"><div class="kpi-label">1-CLICK DIET PROJECTION <span class="pill-good" id="diet-pct">EST.</span></div><div class="kpi-value" id="diet">—</div><div class="kpi-sub">Estimated savings from actionable recommendations</div></article>
+  </section>
+  <section class="xray-panel">
+    <div class="panel-header"><h2 class="panel-title">Turn-0 Context Spectrum</h2><div class="legend" id="legend"></div></div>
+    <div class="treemap" id="spectrum" aria-label="Estimated token distribution"></div>
+    <p id="detail" class="item-sub" aria-live="polite">Focus or hover a block to inspect its largest item.</p>
+  </section>
+  <section class="bottom-grid">
+    <article class="list-panel">
+      <div class="panel-header"><h2 class="panel-title">Top Context Offenders <code>auto-backup before edit</code></h2><button class="btn-action" id="apply" disabled>Apply Recommended Diet</button></div>
+      <div class="table-scroll"><table class="offender-table"><thead><tr><th>Source</th><th>Type</th><th>Finding</th><th>Always-On Cost</th><th>Active</th></tr></thead><tbody id="offenders"></tbody></table></div>
+    </article>
+    <article class="list-panel">
+      <div class="panel-header"><h2 class="panel-title">Orphaned Processes &amp; Disk Reclaim</h2><button class="btn-danger" id="reap" disabled>Reap Zombies</button></div>
+      <div id="orphans"></div><button class="proc-row disk-row" id="preview" disabled>Stale Worktrees &amp; Caches · Safe dry-run →</button>
+    </article>
+  </section>
+</main>
+<dialog id="dry-run" aria-labelledby="dry-title">
+  <form method="dialog"><button class="btn-action" aria-label="Close preview">Close</button></form>
+  <h2 id="dry-title">Disk cleanup · Dry run</h2><p>No files will be deleted by this dashboard.</p>
+  <ul id="paths"></ul><textarea id="commands" readonly aria-label="Suggested cleanup commands"></textarea>
+  <button class="btn-action" id="copy">Copy cleanup commands</button>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

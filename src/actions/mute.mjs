@@ -98,5 +98,9 @@ export function createActions({ home = homedir(), workspace = process.cwd() } = 
     return backups.change({ path: enabled ? disabled : path, target: enabled ? path : disabled,
       operation: enabled ? 'unmute Skill' : 'mute Skill' });
   }
-  return { mute, listBackups: backups.listBackups, restoreLastBackup: backups.restoreLastBackup };
+  const canToggle = async (kind, path) => {
+    try { await validate(path, kind === 'skill' ? `${path}.disabled` : null); return true; }
+    catch { return false; }
+  };
+  return { mute, canToggle, listBackups: backups.listBackups, restoreLastBackup: backups.restoreLastBackup };
 }
