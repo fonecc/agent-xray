@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 import { scanContext } from './scanners/context.mjs';
 import { scanCollisions } from './scanners/collisions.mjs';
 import { scanProcesses } from './scanners/processes.mjs';
+import { probeMcp } from './scanners/mcp-probe.mjs';
 import { scanDisk } from './scanners/disk.mjs';
 
 export function projectDiet(context, collisions, processes) {
@@ -25,8 +26,15 @@ export function projectDiet(context, collisions, processes) {
     note: '跨工具合计的候选情景，需人工确认；进程快照不能确定 MCP 闲置情况，静态基线不含工具 schema。' };
 }
 
-export async function scan(workspace, { home } = {}) {
-  const [context, processes, disk] = await Promise.all([scanContext({ workspace, home }), scanProcesses(), scanDisk({ workspace, home })]);
+export async function scan(workspace, { home, probe = false } = {}) {
+  const candidates = [];
+  const onStdio = probe ? (server, config) => candidates.push([server, config]) : undefined;
+  const [context, processes, disk] = await Promise.all([scanContext({ workspace, home, onStdio }), scanProcesses(), scanDisk({ workspace, home })]);
+  if (probe) {
+    const baseline = candidates.reduce((n, [server]) => n + server.baselineTokens, 0);
+    await probeMcp(candidates, workspace);
+    context.turn0Tokens += candidates.reduce((n, [server]) => n + server.baselineTokens, 0) - baseline;
+  }
   const collisions = scanCollisions(context.skills);
   return { version: '0.1.0', workspace, context, collisions, processes, disk, diet: projectDiet(context, collisions, processes) };
 }
@@ -39,7 +47,7 @@ export function formatSummary({ context, collisions, processes, disk, diet }, co
     ['Config files', `${context.files.length} scanned / ${context.warnings.length} warnings`],
     ['Skills', `${context.skills.length} found / ${context.skills.filter(s => s.ineligible).length} ineligible`],
     ['Rule duplicates', `${context.ruleDuplicates.filter(rule => rule.repeated).length} matching files`],
-    ['MCP servers', `${context.mcpServers.length} statically enabled`],
+    ['MCP servers', `${context.mcpServers.length} statically enabled${context.mcpServers.some(s => s.probe) ? ` / ${context.mcpServers.filter(s => s.probe?.status === 'ok').length} live catalogs` : ''}`],
     ['Skill collisions', `${collisions.duplicates.length} duplicate pairs / ${collisions.overlaps.length} overlap warnings`],
     ['Orphan processes', `${processes.orphans.length} / ${rss(processes.orphans)}`],
     ['Active processes', `${processes.active.length} / ${rss(processes.active)}`],
@@ -51,11 +59,11 @@ export function formatSummary({ context, collisions, processes, disk, diet }, co
   ...(processes.notice ? [processes.notice] : [])].join('\n');
 }
 
-const usage = '用法：agent-xray [workspaceDir] [--summary | --json | [--no-open] [--port PORT]]';
+const usage = '用法：agent-xray [workspaceDir] [--summary | --json | [--no-open] [--port PORT]] [--probe-mcp]';
 export async function main(args = process.argv.slice(2), stdout = process.stdout, stderr = process.stderr) {
   try {
     const { values, positionals } = parseArgs({ args, allowPositionals: true,
-      options: { summary: { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, 'no-open': { type: 'boolean' }, port: { type: 'string' } } });
+      options: { summary: { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, 'no-open': { type: 'boolean' }, port: { type: 'string' }, 'probe-mcp': { type: 'boolean' } } });
     if (values.help) { stdout.write(`${usage}\n`); return 0; }
     if (positionals.length > 1 || values.summary && values.json) throw new Error(usage);
     const workspace = resolve(positionals[0] ?? '.');
@@ -63,7 +71,7 @@ export async function main(args = process.argv.slice(2), stdout = process.stdout
     if (!values.summary && !values.json) {
       if (values.port !== undefined && !/^\d+$/.test(values.port)) throw new Error('无效端口');
       const { startServer } = await import('./server.mjs');
-      const { origin, sessionToken } = await startServer({ workspace, port: values.port === undefined ? undefined : Number(values.port) });
+      const { origin, sessionToken } = await startServer({ workspace, initialProbe: values['probe-mcp'], port: values.port === undefined ? undefined : Number(values.port) });
       const url = `${origin}/#token=${sessionToken}`;
       stdout.write(`agent-xray Dashboard: ${url}\n`);
       if (!values['no-open']) {
@@ -76,7 +84,7 @@ export async function main(args = process.argv.slice(2), stdout = process.stdout
       return 0;
     }
     if (values.port !== undefined || values['no-open']) throw new Error(usage);
-    const report = await scan(workspace);
+    const report = await scan(workspace, { probe: values['probe-mcp'] });
     stdout.write(`${values.json ? JSON.stringify(report, null, 2) : formatSummary(report, stdout.isTTY && !Object.hasOwn(process.env, 'NO_COLOR'))}\n`);
     return 0;
   } catch (error) {

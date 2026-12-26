@@ -68,7 +68,7 @@ const ruleNames = new Set(['CLAUDE.md', 'AGENTS.md', '.cursorrules']);
 const paragraphs = text => new Set(text.split(/\n\s*\n/).map(p => p.trim().replace(/\s+/g, ' ')).filter(Boolean));
 const ownEntries = value => value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : [];
 
-export async function scanContext({ home = homedir(), workspace = process.cwd() } = {}) {
+export async function scanContext({ home = homedir(), workspace = process.cwd(), onStdio } = {}) {
   const result = { precision: 'estimated', files: [], skills: [], mcpServers: [], mutedEntries: [], ruleDuplicates: [], warnings: [] };
   const rules = [];
   const seen = new Set();
@@ -121,9 +121,11 @@ export async function scanContext({ home = homedir(), workspace = process.cwd() 
             for (const [entries, disabled, rootEntry] of groups) for (const [name, config] of entries) {
               if (!config || typeof config !== 'object' || config.enabled === false || config.disabled === true || disabled.includes(name)) continue;
               if (!config.command && !config.url) continue;
-              result.mcpServers.push({ name, path, scope, tool, rootEntry: Boolean(rootEntry), transport: config.url ? 'remote' : 'stdio',
+              const server = { name, path, scope, tool, rootEntry: Boolean(rootEntry), transport: config.url ? 'remote' : 'stdio',
                 baselineTokens: 64 + estimateTokens(name) + (Array.isArray(config.enabledTools)
-                  ? config.enabledTools.filter(tool => typeof tool === 'string').reduce((n, tool) => n + 8 + estimateTokens(tool), 0) : 0), precision: 'estimated' });
+                  ? config.enabledTools.filter(tool => typeof tool === 'string').reduce((n, tool) => n + 8 + estimateTokens(tool), 0) : 0), precision: 'estimated' };
+              result.mcpServers.push(server);
+              if (!config.url && typeof config.command === 'string') onStdio?.(server, config);
             }
           }
         } catch (error) {

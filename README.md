@@ -1,12 +1,22 @@
 # agent-xray
 
+English · [简体中文](README.zh-CN.md)
+
+<!-- Dashboard screenshot: ![agent-xray dashboard](./assets/agent-xray-hero.png) -->
+
 **Find out what your coding agents load, what they leave running, and what takes up disk space.**
 
-`agent-xray` is a local diagnostics CLI and loopback HTTP API for coding-agent environments. It reads configuration files and system state on your machine. It does not call model APIs, contact external services, or send telemetry.
+`agent-xray` is a local diagnostics CLI and loopback HTTP API for coding-agent environments. It reads configuration files and system state on your machine. Default scans do not call model APIs, contact external services, or send telemetry. Optional probes launch configured programs, which may make their own network requests.
 
 Requires **Node.js 20 or later**. No third-party runtime dependencies. Licensed under [MIT](LICENSE).
 
-## Quick start
+## 30-second quick start
+
+```sh
+npx agent-xray
+```
+
+Once published, `npx` may download the package from npm on first use; the Dashboard itself runs locally.
 
 From the repository root, run:
 
@@ -31,7 +41,7 @@ Omit the workspace path to scan the current directory. Both modes also inspect s
 
 Token counts are heuristics, not measurements from a model tokenizer. MCP estimates come from static configuration, exclude live tool schemas, and do not reproduce every client's trust or precedence rules. A process snapshot does not establish whether a particular MCP server is unused. Skill frontmatter and Codex MCP configuration are parsed using limited YAML and TOML subsets.
 
-**Privacy:** Scans are read-only. They do not launch MCP servers, terminate processes, or delete files. JSON reports can contain local paths, Skill names, and descriptions. Review reports before sharing them. The scanner does not emit MCP arguments, environment values, or full process command lines.
+**Privacy:** Default scans are read-only. They do not launch MCP servers, terminate processes, or delete files. JSON reports can contain local paths, Skill names, and descriptions. Review reports before sharing them. The scanner does not emit MCP arguments, environment values, or full process command lines.
 
 ## Local HTTP API
 
@@ -64,6 +74,18 @@ Every `POST` requires the `X-Agent-Xray-Token` header printed at startup. Keep t
 - **Skills:** Muting a detected duplicate or conflicting Skill renames `SKILL.md` to `SKILL.md.disabled`. Re-enabling reverses the rename. Neither operation overwrites an existing destination.
 - **Backups:** Before changing a configuration file, the tool stores the original bytes and a SHA-256 manifest under `~/.agent-xray/backups/`. Restore refuses to overwrite a file whose contents changed after the recorded operation. Backups can contain credentials; do not share them.
 - **Processes:** Before signaling, the tool checks `PPID=1`, matches the command against agent process markers, excludes its own PID, and compares the command line and start time across two `ps` snapshots. This reduces but does not eliminate the PID-reuse race. Reported RSS is not a measurement of memory freed.
+
+## Optional live MCP catalogs
+
+```sh
+node bin/agent-xray.mjs --summary --probe-mcp
+```
+
+Or select **Probe Exact MCP Schemas** in a Dashboard opened from the CLI session URL. The token-protected `POST /api/probe-mcp` takes no request body. Standard scans do not start MCP processes.
+
+Only probe trusted configurations and workspaces. The probe runs configured executables with your privileges, configured arguments and environment, and the selected workspace as the working directory. It is not a sandbox. It currently supports JSON-configured local stdio entries on macOS and Linux; remote entries, static-only Codex TOML entries, and Windows are not launched. Each server has a 1,500 ms deadline and there are at most four concurrent probes. Cleanup targets the probe's process group; a server that deliberately detaches into a different process group can evade that cleanup.
+
+The `tools/list` catalog, tool count and serialized byte length are measured directly. Token counts remain **estimates** because the model tokenizer and client-specific tool wrappers are not available. No raw schema or MCP process output is included in the report. Failed probes preserve the static estimate.
 
 ## Development
 

@@ -54,7 +54,7 @@ function entries() {
   const { context, diet } = report;
   const collisionPaths = new Set(diet.skillPaths);
   return [
-    ...context.mcpServers.map(row => ({ ...row, kind: 'mcp', category: 'mcp', cost: row.baselineTokens, finding: 'Static baseline' })),
+    ...context.mcpServers.map(row => ({ ...row, kind: 'mcp', category: 'mcp', cost: row.baselineTokens, finding: row.probe?.status === 'ok' ? `${row.probe.toolCount} tools · exact catalog` : row.probe ? `Probe: ${row.probe.status} · static baseline` : 'Static baseline' })),
     ...context.skills.map(row => ({ ...row, kind: 'skill', category: collisionPaths.has(row.path) ? 'collision' : 'skill',
       cost: row.residentTokens, finding: row.reason ?? (collisionPaths.has(row.path) ? 'Duplicate or overlapping Skill' : 'Routing metadata') })),
     ...context.files.filter(row => row.turn0Tokens > 0).map(row => ({ ...row, kind: 'rule', category: 'rule',
@@ -131,6 +131,7 @@ function render() {
     const left = el('div'); left.append(el('div', p.marker, 'proc-title'), el('div', `PID ${p.pid} · PPID 1 · elapsed ${p.etime}`, 'proc-meta'));
     node.append(left, el('span', mib(p.rssMiB), 'proc-ram')); return node;
   }) : [el('p', report.processes.notice ?? health, report.processes.notice ? '' : 'health')]));
+  $('probe').disabled = busy || !token;
   $('restore').hidden = !report.backup.available;
   $('restore').disabled = busy || !token;
   $('apply').disabled = busy || !token || !plan.length;
@@ -174,6 +175,12 @@ function render() {
   }
 }
 $('offline').append(el('span', '', 'dot dot-green'), `${location.host} · 100% Offline`);
+$('probe').onclick = () => {
+  if (!window.confirm('Start configured local MCP commands from trusted configuration? These programs run with your permissions and may access the network. Token counts remain estimates.')) return;
+  operate(async () => { report = await api('probe-mcp', 'POST');
+    const count = report.context.mcpServers.filter(server => server.probe?.status === 'ok').length;
+    notify(`${count} live tool catalogs read · token counts estimated`); });
+};
 $('restore').onclick = () => operate(async () => { report = await api('restore', 'POST'); notify('Latest backup restored.'); });
 $('reap').onclick = () => {
   const pids = report.processes.orphans.slice(0, 32).map(p => p.pid);

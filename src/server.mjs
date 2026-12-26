@@ -9,7 +9,7 @@ import { previewDiskClean, reapOrphans } from './actions/reap.mjs';
 import { scan } from './cli.mjs';
 
 const host = '127.0.0.1';
-const routes = new Set(['/api/mute', '/api/reap', '/api/restore']);
+const routes = new Set(['/api/mute', '/api/reap', '/api/restore', '/api/probe-mcp']);
 const bodyLimit = 16 * 1024;
 const badRequest = (message, status = 400) => Object.assign(new Error(message), { status });
 
@@ -27,7 +27,7 @@ async function body(req) {
   catch { throw badRequest('请求体不是有效 JSON'); }
 }
 
-export async function startServer({ workspace = process.cwd(), home = homedir(), port = 4747,
+export async function startServer({ workspace = process.cwd(), home = homedir(), port = 4747, initialProbe = false,
   scanWorkspace = scan, reap = reapOrphans } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new RangeError('无效端口');
   workspace = await realpath(workspace);
@@ -40,8 +40,12 @@ export async function startServer({ workspace = process.cwd(), home = homedir(),
   const actions = createActions({ home, workspace });
   const sessionToken = randomBytes(24).toString('hex');
   let origin;
-  async function report() {
-    const [latest, backups] = await Promise.all([scanWorkspace(workspace, { home }), actions.listBackups()]);
+  let initial = null;
+  async function report(probe = false) {
+    const startup = initial;
+    const pending = startup ? startup.then(({ value, error }) => { if (error) throw error; return value; }) : null;
+    const [latest, backups] = await Promise.all([pending ? pending : scanWorkspace(workspace, { home, probe }), actions.listBackups()]);
+    if (initial === startup) initial = null;
     const last = backups.find(backup => backup.applied && !backup.restored);
     const affected = new Set([
       ...(latest.collisions?.duplicates ?? []).flatMap(pair => pair.paths),
@@ -91,8 +95,9 @@ export async function startServer({ workspace = process.cwd(), home = homedir(),
       if (req.method === 'GET' && req.url === '/api/scan') { send(200, await report()); return; }
       if (req.method === 'GET' && req.url === '/api/disk-preview') { send(200, await previewDiskClean({ home, workspace })); return; }
       if (req.method !== 'POST' || !routes.has(req.url)) { send(404, { error: 'Not Found' }); return; }
-      const input = req.url === '/api/restore' ? null : await body(req);
+      const input = ['/api/restore', '/api/probe-mcp'].includes(req.url) ? null : await body(req);
       const result = await mutate(async () => {
+        if (req.url === '/api/probe-mcp') return report(true);
         if (req.url === '/api/reap') return reap(input?.pids);
         if (req.url === '/api/mute') await actions.mute(input);
         else if (!await actions.restoreLastBackup()) throw badRequest('没有可还原的备份', 409);
@@ -113,6 +118,7 @@ export async function startServer({ workspace = process.cwd(), home = homedir(),
         server.once('listening', onListen);
         server.listen(candidate, host);
       });
+      if (initialProbe) initial = scanWorkspace(workspace, { home, probe: true }).then(value => ({ value }), error => ({ error }));
       return { server, origin, sessionToken };
     } catch (error) { if (error.code !== 'EADDRINUSE') throw error; }
   }

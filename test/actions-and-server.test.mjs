@@ -138,7 +138,7 @@ test('回环 API 拒绝缺失/错误 Token、跨源和异常 Host，允许有效
   assert.match(sessionToken, /^[a-f0-9]{48}$/);
   const post = (route, headers, payload) => fetch(`${origin}/api/${route}`, { method: 'POST',
     headers: { ...headers, ...(payload ? { 'Content-Type': 'application/json' } : {}) }, body: payload && JSON.stringify(payload) });
-  for (const route of ['mute', 'reap', 'restore', 'unknown']) {
+  for (const route of ['mute', 'reap', 'restore', 'probe-mcp', 'unknown']) {
     assert.equal((await post(route)).status, 403);
     assert.equal((await post(route, { 'X-Agent-Xray-Token': 'wrong' })).status, 403);
   }

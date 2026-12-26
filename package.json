@@ -4,7 +4,19 @@
   "description": "Local diagnostics for coding-agent environments",
   "license": "MIT",
   "type": "module",
-  "bin": { "agent-xray": "./bin/agent-xray.mjs" },
-  "engines": { "node": ">=20.0.0" },
-  "scripts": { "test": "node --test" }
+  "bin": {
+    "agent-xray": "./bin/agent-xray.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.zh-CN.md",
+    "assets/agent-xray-hero.png"
+  ]
 }
