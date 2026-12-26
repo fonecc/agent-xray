@@ -29,7 +29,7 @@
   },
   "type": "module",
   "bin": {
-    "agent-xray": "./bin/agent-xray.mjs"
+    "agent-xray": "bin/agent-xray.mjs"
   },
   "engines": {
     "node": ">=20.0.0"
