@@ -1,6 +1,6 @@
 # Local HTTP API
 
-Start with `node bin/agent-xray.mjs /path/to/project --no-open`. The server listens on `127.0.0.1`, trying port 4747 and then higher ports. Use the origin printed at startup. Stop the server with Ctrl+C.
+Start with `npx @fonecc/agent-xray "/path/to/project" --no-open`. The server listens on `127.0.0.1`, trying port 4747 and then higher ports. Use the origin printed at startup. Stop the server with Ctrl+C.
 
 **Keep the startup URL private.** Send the value after `#token=` in the `X-Agent-Xray-Token` header for every API request. Missing or incorrect tokens return HTTP 403. The server issues a new token on every start, checks Host and any supplied Origin against its own address, and does not enable CORS.
 

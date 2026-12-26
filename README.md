@@ -1,7 +1,7 @@
 # agent-xray
 
 [![CI](https://img.shields.io/github/actions/workflow/status/fonecc/agent-xray/ci.yml?branch=main&label=CI)](https://github.com/fonecc/agent-xray/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/agent-xray)](https://www.npmjs.com/package/agent-xray)
+[![npm](https://img.shields.io/npm/v/@fonecc/agent-xray)](https://www.npmjs.com/package/@fonecc/agent-xray)
 [![node](https://img.shields.io/badge/node-%3E%3D20-339933)](https://nodejs.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/fonecc/agent-xray/blob/main/LICENSE)
 
@@ -11,10 +11,10 @@ English · [简体中文](https://github.com/fonecc/agent-xray/blob/main/README.
 
 Read-only by default · Zero dependencies · No telemetry · No API key required
 
-From the cloned `agent-xray` directory, replace `/path/to/project` with your project’s path.
+Run this in your project directory with Node.js 20 or later to open the local dashboard.
 
 ```sh
-node bin/agent-xray.mjs "/path/to/project"
+npx @fonecc/agent-xray
 ```
 
 **Web checkout demo** · Excluding two mobile release Skills in the preview takes the Claude Code estimate from **1,246 to 815 tokens (−34.6%)**. No files changed.
@@ -38,7 +38,9 @@ Both screenshots come from a single read-only scan of example files. MCP entries
 
 ## Check your own project
 
-The dashboard checks personal settings and the selected project. Run `node bin/agent-xray.mjs` to scan the current directory. Use `--summary` for a terminal report or `--json` for structured output. `--no-open` prints the private dashboard link. Ctrl+C stops the server.
+The dashboard checks personal settings and the current project. To scan another directory, run `npx @fonecc/agent-xray "/path/to/project"`.
+
+Run `npx @fonecc/agent-xray --summary` for a terminal report or use `--json` for structured output. `--no-open` prints the private dashboard link. Ctrl+C stops the server.
 
 ### What counts toward the token estimate?
 
@@ -80,4 +82,4 @@ Process matches are weak signals. RSS measures resident memory. PPID 1 cannot es
 
 </details>
 
-Run `npm test` for the full suite. See the [local API](https://github.com/fonecc/agent-xray/blob/main/docs/api.md) for permissions and limits.
+Run `npm test` from a clone of this repository for the full suite. See the [local API](https://github.com/fonecc/agent-xray/blob/main/docs/api.md) for permissions and limits.

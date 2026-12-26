@@ -1,7 +1,7 @@
 # agent-xray
 
 [![CI](https://img.shields.io/github/actions/workflow/status/fonecc/agent-xray/ci.yml?branch=main&label=CI)](https://github.com/fonecc/agent-xray/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/agent-xray)](https://www.npmjs.com/package/agent-xray)
+[![npm](https://img.shields.io/npm/v/@fonecc/agent-xray)](https://www.npmjs.com/package/@fonecc/agent-xray)
 [![node](https://img.shields.io/badge/node-%3E%3D20-339933)](https://nodejs.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/fonecc/agent-xray/blob/main/LICENSE)
 
@@ -11,10 +11,10 @@
 
 默认只读 · 零依赖 · 无遥测 · 无需 API 密钥
 
-在克隆好的 `agent-xray` 目录运行以下命令，把 `/path/to/project` 换成你的项目路径。
+在你的项目目录中运行以下命令即可打开本地面板，需要 Node.js 20 或更高版本。
 
 ```sh
-node bin/agent-xray.mjs "/path/to/project"
+npx @fonecc/agent-xray
 ```
 
 **示例 · 网页结账项目**　模拟排除两个移动端发布 Skill，Claude Code 的上下文估值从 **1,246 降至 815 个 Token（−34.6%）**。没有修改文件。
@@ -38,7 +38,9 @@ node bin/agent-xray.mjs "/path/to/project"
 
 ## 检查自己的项目
 
-面板会同时检查个人配置和指定项目。运行 `node bin/agent-xray.mjs` 可扫描当前目录。加上 `--summary` 查看终端摘要，或用 `--json` 输出结构化报告。`--no-open` 只打印面板私密链接。按 Ctrl+C 停止服务。
+面板会同时检查个人配置和当前项目。要检查其他目录，运行 `npx @fonecc/agent-xray "/path/to/project"`，把路径换成你的项目目录。
+
+运行 `npx @fonecc/agent-xray --summary` 查看终端摘要，或用 `--json` 输出结构化报告。`--no-open` 只打印面板私密链接。按 Ctrl+C 停止服务。
 
 ### Token 估值包含哪些内容？
 
@@ -80,4 +82,4 @@ node bin/agent-xray.mjs "/path/to/project"
 
 </details>
 
-运行 `npm test` 执行完整测试。权限和限制见[本地 API 文档](https://github.com/fonecc/agent-xray/blob/main/docs/api.md)。
+在克隆好的本仓库目录中运行 `npm test` 执行完整测试。权限和限制见[本地 API 文档](https://github.com/fonecc/agent-xray/blob/main/docs/api.md)。
