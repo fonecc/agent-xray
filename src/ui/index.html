@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>agent-xray · Local diagnostics</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script type="module" src="/dashboard.mjs"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="warning" viewBox="0 0 24 24"><path d="M10.3 4.2a2 2 0 0 1 3.4 0L22 19a1.5 1.5 0 0 1-1.4 2H3.4A1.5 1.5 0 0 1 2 19zM12 9v5m0 3v.2"/></symbol>
+    <symbol id="duplicate" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></symbol>
+    <symbol id="overlap" viewBox="0 0 24 24"><circle cx="8.5" cy="12" r="6.5"/><circle cx="15.5" cy="12" r="6.5"/></symbol>
+    <symbol id="rule" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7zM14 2v5h5M9 12h6m-6 4h6"/></symbol>
+    <symbol id="map" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM11 4v16m0-9h10m-5 0v9"/></symbol>
+    <symbol id="bars" viewBox="0 0 24 24"><path d="M3 3v18h18M7 6h14M7 11h10M7 16h6"/></symbol>
+  </svg>
+  <svg class="paper" aria-hidden="true" width="100%" height="100%">
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="rgba(17,19,21,.04)" stroke-width="2"/></pattern>
+    <rect width="100%" height="100%" fill="url(#grid)"/>
+  </svg>
+  <header>
+    <div class="shell toolbar">
+      <h1><span aria-hidden="true">&gt;_</span>agent-xray</h1>
+      <nav id="filters" aria-label="Filter configurations by tool"></nav>
+      <div class="actions">
+        <span class="privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6q0 6 8 10 8-4 8-10V6zM8.5 12l2.5 2.5 5-5"/></svg>No telemetry</span>
+        <span class="badge" id="readOnly" hidden>Read-only</span>
+        <button id="rescan" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>Rescan</button>
+      </div>
+    </div>
+  </header>
+  <main class="shell">
+    <p id="message" role="alert" hidden></p>
+    <dl class="metrics">
+      <div>
+        <dt id="estimateLabel">Largest estimate (Turn-0)</dt>
+        <dd><strong id="tokens">—</strong> tok</dd>
+        <dd id="source"></dd>
+      </div>
+      <div>
+        <dt>Local footprint <span>All tools</span></dt>
+        <dd id="memory">—</dd>
+        <dd id="storage"></dd>
+      </div>
+      <div>
+        <dt>Config &amp; Skills <span id="eligible"></span></dt>
+        <dd><strong id="skills">—</strong> <span id="skillLabel">Skills</span> · <strong id="servers">—</strong> MCP</dd>
+        <dd><span id="files">—</span> <span id="scopes"></span></dd>
+      </div>
+      <div id="summary">
+        <dt>Findings</dt>
+        <dd><strong id="count">—</strong> <span id="status" role="status">Scanning…</span></dd>
+        <dd id="findingTypes"></dd>
+        <dd id="trim" hidden>
+          <span id="saving"></span>
+          <button id="reset">Reset</button>
+        </dd>
+      </div>
+    </dl>
+    <div id="results" hidden>
+      <div class="workspace">
+        <div class="analysis">
+          <section id="empty" hidden>
+            <h2>Context spectrum</h2>
+            <p class="note">No supported configuration files found for this selection.<br>
+              From the agent-xray directory, run <code>node bin/agent-xray.mjs "/path/to/project"</code> with your project’s path.</p>
+          </section>
+          <section id="spectrum" aria-labelledby="spectrumTitle">
+            <div class="section-head">
+              <h2 id="spectrumTitle"><svg aria-hidden="true"><use href="#map"/></svg>Context spectrum</h2>
+              <span id="chartSource"></span>
+              <span id="legend"></span>
+              <output id="delta" hidden></output>
+            </div>
+            <div id="treemap" role="group" aria-label="Simulate excluding entire rule files or Skill metadata"></div>
+            <p class="hint">Select tiles to simulate excluding entire rule files or Skill metadata. No files are changed. <span id="fallback"></span></p>
+          </section>
+          <section id="issues">
+            <h2>Findings</h2>
+            <div id="findings"></div>
+          </section>
+          <section id="breakdown">
+            <h2><svg aria-hidden="true"><use href="#bars"/></svg>Context breakdown</h2>
+            <table>
+              <thead><tr>
+                <th>Tool</th><th>Relative size</th><th>Turn-0</th>
+                <th><i class="rules"></i>Rules</th><th><i class="skills"></i>Skills</th><th><i class="mcp"></i>MCP baseline</th>
+              </tr></thead>
+              <tbody id="estimates"></tbody>
+            </table>
+            <p class="note">Estimates include rule text and Skill metadata. MCP baselines are separate. Actual usage varies by client.</p>
+          </section>
+        </div>
+        <aside aria-label="Local environment · All tools">
+          <details id="ram">
+            <summary>Matching processes <span id="processCount"></span><span id="rss"></span></summary>
+            <div class="rail-list"><div id="processes"></div></div>
+            <p class="more" hidden></p>
+            <p class="note">Command markers are weak matches. PPID 1 alone cannot establish process state or inactivity. RSS measures resident memory.</p>
+          </details>
+          <details id="directories">
+            <summary>Older directories <span>&gt;14d</span><span id="diskCount"></span></summary>
+            <div class="rail-list"><div id="disk"></div></div>
+            <p class="more" hidden></p>
+            <p class="note">Directory modification time exceeds 14 days. Files inside may be recent, including work in progress and session history. Sizes are logical file sizes.</p>
+          </details>
+          <section id="advanced" hidden>
+            <h2>Live MCP probe <span>Optional · All tools</span></h2>
+            <div id="commands"></div>
+            <p class="notice">Only run trusted programs and workspaces. These commands use your permissions and environment and may access the network. Arguments are hidden. Inspect the listed files first.</p>
+            <p class="hint" id="probeHint">Probing requires a restart with <code>--allow-changes</code>.</p>
+            <button id="probe" hidden>Review and run probe</button>
+          </section>
+        </aside>
+      </div>
+      <details id="sources">
+        <summary>Configuration sources <span id="fileCount"></span><code id="workspace"></code><span class="badge" id="mode"></span></summary>
+        <div class="source-tools">
+          <nav id="types" aria-label="Filter by source type"></nav>
+          <input type="search" id="search" placeholder="Filter name or path" aria-label="Filter sources by name or path">
+        </div>
+        <table>
+          <thead><tr><th>Tool / scope</th><th>Name</th><th>Path</th><th>Type</th><th>Estimate</th></tr></thead>
+          <tbody id="entries"></tbody>
+        </table>
+      </details>
+      <div id="backup" hidden><span id="last"></span><button id="restore">Restore backup</button></div>
+    </div>
+  </main>
+  <div id="tooltip" role="tooltip" hidden></div>
+  <div id="feedback" role="status"></div>
+  <dialog id="confirm" aria-labelledby="question">
+    <form method="dialog">
+      <h2 id="question"></h2><p id="explain"></p><ul id="targets"></ul>
+      <div class="buttons"><button value="cancel" autofocus>Cancel</button><button value="accept" id="accept" class="primary"></button></div>
+    </form>
+  </dialog>
+</body>
+</html>

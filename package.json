@@ -1,0 +1,43 @@
+{
+  "name": "agent-xray",
+  "version": "0.1.0",
+  "description": "Local context analyzer for Claude Code, Codex and Cursor. Estimate tokens in rules and Skill metadata, find duplicate instructions and preview exclusions.",
+  "keywords": [
+    "claude-code",
+    "codex",
+    "cursor",
+    "agent-skills",
+    "mcp",
+    "agents-md",
+    "claude-md",
+    "context-window",
+    "token-estimation",
+    "cli"
+  ],
+  "author": "fonecc",
+  "homepage": "https://github.com/fonecc/agent-xray#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fonecc/agent-xray.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fonecc/agent-xray/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "agent-xray": "./bin/agent-xray.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.zh-CN.md",
+    "docs/api.md"
+  ]
+}
